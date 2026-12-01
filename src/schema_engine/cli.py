@@ -233,7 +233,11 @@ def apply(
     _check_writable(output, target)
     _check_not_the_input(path, output=output)
     df = _load(path, sheet)
-    result = run_transform(script.read_text(encoding="utf-8"), df, timeout=timeout)
+    try:
+        code = script.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        _fail(f"Can't read {script}: {exc}")
+    result = run_transform(code, df, timeout=timeout)
     if result.output is None:
         _fail(result.error or "transform failed")
     cleaned, problems = target.fit(result.output) if target else (result.output, [])

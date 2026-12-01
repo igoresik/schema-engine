@@ -7,6 +7,7 @@ import shutil
 import threading
 import time
 import uuid
+import zipfile
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -210,8 +211,11 @@ def create_app(
             raise HTTPException(400, str(exc)) from exc
         sheets = []
         if path.suffix.lower() in EXCEL_SUFFIXES:
-            with pd.ExcelFile(path) as book:
-                sheets = [str(name) for name in book.sheet_names]
+            try:
+                with pd.ExcelFile(path) as book:
+                    sheets = [str(name) for name in book.sheet_names]
+            except (OSError, ValueError, zipfile.BadZipFile) as exc:
+                raise HTTPException(400, f"Can't read {path.name}: {exc}") from exc
         picked: str | int = int(sheet) if sheet.isdigit() and sheet not in sheets else sheet
         item = Dataset(uuid.uuid4().hex, path, df, picked, sheets, dropped)
         datasets[item.id] = item
@@ -290,6 +294,9 @@ def create_app(
                 )
             except ProviderError as exc:
                 run.error, run.status = f"{resolved.provider} request failed: {exc}", "failed"
+                return
+            except Exception as exc:
+                run.error, run.status = f"The run crashed: {exc}", "failed"
                 return
             finally:
                 llm.close()
