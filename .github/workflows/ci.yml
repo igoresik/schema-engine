@@ -40,7 +40,7 @@ jobs:
           python -c "import sqlite3; sqlite3.connect(':memory:').executescript(open('samples/clean.sql').read())"
       - name: Keep coverage report
         if: github.ref == 'refs/heads/main' && matrix.python-version == '3.13'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: coverage.xml
@@ -81,7 +81,7 @@ jobs:
       - run: ./build.ps1
       - name: Sandbox works inside the exe
         run: .venv\Scripts\python scripts/check_frozen.py dist/SchemaEngine/SchemaEngine.exe
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: installer
           path: dist/SchemaEngine-Setup-*.exe
