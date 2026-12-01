@@ -291,6 +291,9 @@ def create_app(
             except ProviderError as exc:
                 run.error, run.status = f"{resolved.provider} request failed: {exc}", "failed"
                 return
+            except Exception as exc:
+                run.error, run.status = f"The run crashed: {exc}", "failed"
+                return
             finally:
                 llm.close()
             run.result = result
