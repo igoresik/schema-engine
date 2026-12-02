@@ -182,6 +182,8 @@ def _load_csv(path: Path) -> pd.DataFrame:
         )
         try:
             raw = read()
+        except pd.errors.EmptyDataError as exc:
+            raise ValueError(f"{path.name} is empty") from exc
         except pd.errors.ParserError:
             # A row longer than the first one: widen to the longest row instead of giving up.
             with path.open(encoding=encoding, newline="") as f:

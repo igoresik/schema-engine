@@ -151,7 +151,7 @@ def test_damaged_excel(tmp_path):
 def test_empty_csv(tmp_path):
     path = tmp_path / "e.csv"
     path.write_text("")
-    with pytest.raises(pd.errors.EmptyDataError):
+    with pytest.raises(ValueError, match=r"e.csv is empty"):
         load_dataset(path)
 
 
