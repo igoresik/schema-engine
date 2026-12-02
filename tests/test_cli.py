@@ -52,7 +52,7 @@ def test_profile_unsupported_type(tmp_path):
 @pytest.mark.parametrize(
     ("name", "content", "message"),
     [
-        ("empty.csv", "", "No columns to parse"),
+        ("empty.csv", "", "empty.csv is empty"),
         ("fake.xlsx", "hello", "Excel file format cannot be determined"),
     ],
 )
