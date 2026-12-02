@@ -208,6 +208,12 @@ def test_sql_script_loads_into_sqlite(tmp_path):
     ]
 
 
+def test_sql_bool_column_with_nulls_is_integer():
+    script = sqlite_script(pd.DataFrame({"a": pd.Series([True, None, False], dtype=object)}), "t")
+    assert '"a" INTEGER' in script
+    assert "VALUES(1);" in script
+
+
 def test_sql_names_that_clash_in_sqlite(tmp_path):
     path = tmp_path / "t.sql"
     with pytest.raises(ValueError, match="duplicate column name"):

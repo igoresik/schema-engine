@@ -125,6 +125,9 @@ def _sql_type(col: pd.Series) -> str:
         return "INTEGER"
     if pd.api.types.is_float_dtype(col):
         return "REAL"
+    known = col.dropna()
+    if col.dtype == object and len(known) and known.map(lambda v: isinstance(v, bool)).all():
+        return "INTEGER"  # a bool column with gaps is object dtype
     return "TEXT"
 
 
