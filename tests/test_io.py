@@ -220,3 +220,9 @@ def test_sql_names_that_clash_in_sqlite(tmp_path):
         save_dataset(pd.DataFrame({"Name": [1], "name": [2]}), path)
     assert not path.exists()
     assert "CREATE TABLE" in sqlite_script(pd.DataFrame({"a": []}), "empty")
+
+
+def test_xlsx_with_a_control_character_is_a_value_error(tmp_path):
+    df = pd.DataFrame({"a": ["fine", "bad\x0bcell"]})
+    with pytest.raises(ValueError, match="control character"):
+        save_dataset(df, tmp_path / "out.xlsx")

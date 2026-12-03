@@ -27,6 +27,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import openpyxl
 import pandas as pd
+from openpyxl.utils.exceptions import IllegalCharacterError
 
 if TYPE_CHECKING:
     from schema_engine.presets import ExportPreset
@@ -63,7 +64,12 @@ def save_dataset(df: pd.DataFrame, path: str | Path) -> None:
         script = sqlite_script(df, table=path.stem)
     path.parent.mkdir(parents=True, exist_ok=True)
     if suffix == ".xlsx":
-        df.to_excel(path, index=False)
+        try:
+            df.to_excel(path, index=False)
+        except IllegalCharacterError as exc:  # a control character like  in a cell
+            raise ValueError(
+                "A cell has a control character that an .xlsx file can't hold. Save as .csv."
+            ) from exc
     elif suffix == ".sql":
         path.write_text(script, encoding="utf-8")
     else:
