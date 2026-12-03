@@ -207,8 +207,10 @@ def create_app(
     def open_dataset(path: Path, sheet: str = "0", *, dropped: bool = False) -> dict[str, Any]:
         try:
             df = load_dataset(path, sheet=sheet)
-        except (UnsupportedFormatError, FileNotFoundError, ValueError) as exc:
+        except (UnsupportedFormatError, ValueError) as exc:
             raise HTTPException(400, str(exc)) from exc
+        except OSError as exc:  # missing file, a folder, no permission
+            raise HTTPException(400, f"Can't read '{path.name}': {exc.strerror or exc}") from exc
         sheets = []
         if path.suffix.lower() in EXCEL_SUFFIXES:
             try:
