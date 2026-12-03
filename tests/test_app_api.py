@@ -246,6 +246,9 @@ def test_open_errors_without_dialogs(tmp_path, data_dir):
     odd = tmp_path / "notes.pdf"
     odd.write_text("x", encoding="utf-8")
     assert client.post("/api/files/open", json={"path": str(odd)}).status_code == 400
+    folder = tmp_path / "folder.csv"
+    folder.mkdir()
+    assert client.post("/api/files/open", json={"path": str(folder)}).status_code == 400
     renamed = tmp_path / "old.xlsx"
     renamed.write_bytes(bytes.fromhex("d0cf11e0a1b11ae1") + bytes(504))
     assert client.post("/api/files/open", json={"path": str(renamed)}).status_code == 400
