@@ -100,8 +100,11 @@ def parse_dotenv(text: str) -> dict[str, str]:
             continue
         key, _, value = line.removeprefix("export ").partition("=")
         key, value = key.strip(), value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
+        if value[:1] in ('"', "'") and value.find(value[0], 1) > 0:
+            end = value.find(value[0], 1)
+            rest = value[end + 1 :].strip()
+            if not rest or rest.startswith("#"):
+                value = value[1:end]
         elif " #" in value:
             value = value.split(" #", 1)[0].rstrip()
         if key:

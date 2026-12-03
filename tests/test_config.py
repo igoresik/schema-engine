@@ -128,6 +128,8 @@ export OPENAI_API_KEY="sk-quoted"
 GROQ_API_KEY='single'
 SCHEMA_ENGINE_MODEL=llama3.1 # trailing comment
 HASH_INSIDE=abc#def
+QUOTED_COMMENT="sk-quoted" # my key
+SINGLE_COMMENT='x y'   # note
 not a pair
 =no-key
 EMPTY=
@@ -137,6 +139,8 @@ EMPTY=
         "GROQ_API_KEY": "single",
         "SCHEMA_ENGINE_MODEL": "llama3.1",
         "HASH_INSIDE": "abc#def",
+        "QUOTED_COMMENT": "sk-quoted",
+        "SINGLE_COMMENT": "x y",
         "EMPTY": "",
     }
 
