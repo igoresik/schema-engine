@@ -121,6 +121,9 @@ pip install -e .
    schema-engine apply samples/dirty_orders_transform.py next_month.csv
    ```
 
+   Give it several files to clean them all in one go (`apply script.py jan.csv feb.csv`).
+   Each result is saved next to its input, and a file that fails doesn't stop the rest.
+
 Run the commands from the folder that holds your `.env`, since that's where it's read
 from.
 
@@ -132,7 +135,7 @@ from.
 | `profile FILE` | Prints the exact JSON the model would get, plus a token estimate |
 | `test-connection` | Checks your provider and key with a one-token request |
 | `run FILE "TASK"` | Has the model write a transform, runs it and saves the data and the code |
-| `apply TRANSFORM FILE` | Runs a saved transform again, and warns if values went blank. No model, no tokens |
+| `apply TRANSFORM FILE...` | Runs a saved transform again on one or more files, and warns if values went blank. No model, no tokens |
 
 Add `--help` to any command for all its options.
 
