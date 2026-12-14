@@ -394,3 +394,37 @@ def test_apply_warns_when_values_go_blank(clean_env, orders, tmp_path):
     assert "warning: values became blank" in result.stderr
     assert "'Unit Price': " in result.stderr
     assert "may not handle every format in this file" in result.stderr
+
+
+def test_apply_cleans_several_files(clean_env, orders, tmp_path):
+    script = tmp_path / "keep_two.py"
+    script.write_text("def transform(df):\n    return df.iloc[:, :2]\n", encoding="utf-8")
+    second = tmp_path / "more.csv"
+    second.write_bytes(orders.read_bytes())
+    result = runner.invoke(app, ["apply", str(script), str(orders), str(second)])
+    assert result.exit_code == 0, result.output
+    for name in ("dirty_orders_clean.csv", "more_clean.csv"):
+        assert len(load_dataset(tmp_path / name).columns) == 2
+    assert result.stdout.count(" rows -> ") == 2
+
+
+def test_apply_goes_on_after_a_bad_file(clean_env, orders, tmp_path):
+    script = tmp_path / "keep_two.py"
+    script.write_text("def transform(df):\n    return df.iloc[:, :2]\n", encoding="utf-8")
+    empty = tmp_path / "empty.csv"
+    empty.write_bytes(b"")
+    result = runner.invoke(app, ["apply", str(script), str(empty), str(orders)])
+    assert result.exit_code == 2
+    assert "1 of 2 files failed." in result.stderr
+    assert (tmp_path / "dirty_orders_clean.csv").exists()
+
+
+def test_apply_output_flag_needs_a_single_file(clean_env, orders, tmp_path):
+    script = tmp_path / "keep_two.py"
+    script.write_text("def transform(df):\n    return df\n", encoding="utf-8")
+    result = runner.invoke(
+        app, ["apply", str(script), str(orders), str(orders), "-o", str(tmp_path / "x.csv")]
+    )
+    assert result.exit_code == 2
+    assert "only works with one file" in result.stderr
+    assert not (tmp_path / "x.csv").exists()

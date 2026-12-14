@@ -218,17 +218,46 @@ def run(
 @app.command()
 def apply(
     script: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)],
-    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)],
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            exists=True, dir_okay=False, readable=True, help="One or more data files to clean."
+        ),
+    ],
     output: Annotated[
         Path | None,
-        typer.Option("--output", "-o", help="Cleaned data file. Default: NAME_clean next to PATH."),
+        typer.Option(
+            "--output", "-o", help="Cleaned data file. Default: NAME_clean next to each file."
+        ),
     ] = None,
     sheet: Annotated[str, typer.Option(help="Excel sheet name or index.")] = "0",
     timeout: Annotated[float, typer.Option(min=1, help="Seconds the transform may run.")] = 30.0,
     preset: Annotated[str | None, typer.Option(help=_PRESET_HELP)] = None,
 ) -> None:
-    """Run a saved transform on PATH in the sandbox. No LLM, no tokens."""
+    """Run a saved transform on each of PATHS in the sandbox. No LLM, no tokens."""
     target = _preset(preset)
+    if output and len(paths) > 1:
+        _fail("--output only works with one file. Each result is saved next to its input.", code=2)
+    failed: list[int] = []
+    for path in paths:
+        try:
+            _apply_one(script, path, output, sheet, timeout, target)
+        except typer.Exit as exc:
+            failed.append(exc.exit_code)  # the error is already printed; go on with the next file
+    if failed and len(paths) > 1:
+        typer.secho(f"{len(failed)} of {len(paths)} files failed.", fg=typer.colors.RED, err=True)
+    if failed:
+        raise typer.Exit(code=failed[0])
+
+
+def _apply_one(
+    script: Path,
+    path: Path,
+    output: Path | None,
+    sheet: str,
+    timeout: float,
+    target: ExportPreset | None,
+) -> None:
     output = output or default_output(path, target)
     _check_writable(output, target)
     _check_not_the_input(path, output=output)
