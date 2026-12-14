@@ -428,3 +428,13 @@ def test_apply_output_flag_needs_a_single_file(clean_env, orders, tmp_path):
     assert result.exit_code == 2
     assert "only works with one file" in result.stderr
     assert not (tmp_path / "x.csv").exists()
+
+
+def test_apply_tells_what_changed(clean_env, orders, tmp_path):
+    script = tmp_path / "keep_two.py"
+    script.write_text("def transform(df):\n    return df.iloc[:, :2]\n", encoding="utf-8")
+    result = runner.invoke(app, ["apply", str(script), str(orders)])
+    assert result.exit_code == 0, result.output
+    assert " rows in, " in result.stderr
+    assert "Removed: " in result.stderr
+    assert " rows in" not in result.stdout  # stdout keeps only the result line
