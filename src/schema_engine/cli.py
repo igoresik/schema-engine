@@ -14,6 +14,7 @@ from schema_engine.engine import (
     Attempt,
     Lost,
     compile_transform,
+    describe_change,
     lost_values,
     preset_error,
     transform_script,
@@ -206,6 +207,7 @@ def run(
         _fail(f"No working transform after {len(result.attempts)} attempts. Last error:\n{last}")
     if result.lost:
         _warn_lost(result.lost, f"No try kept every value, so attempt {result.picked + 1} is kept.")
+    typer.secho(describe_change(df, result.output), fg=typer.colors.CYAN, err=True)
     save.parent.mkdir(parents=True, exist_ok=True)
     save.write_text(
         transform_script(result, path, save, instruction, settings, target), encoding="utf-8"
@@ -274,6 +276,7 @@ def _apply_one(
         _fail(preset_error(target.name, problems, cleaned.columns, lambda text: text))
     if lost := lost_values(df, result.output):
         _warn_lost(lost, "The transform may not handle every format in this file.")
+    typer.secho(describe_change(df, cleaned), fg=typer.colors.CYAN, err=True)
     _save(cleaned, output)
     typer.echo(f"{len(cleaned)} rows -> {output}")
 

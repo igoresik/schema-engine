@@ -175,6 +175,8 @@ Check the output before you use it.
 200 rows -> next_month_clean.csv
 ```
 
+`run` and `apply` also print one line on what changed: how many rows went in and came out, and which columns were removed or added. It goes to the error stream, so the result line stays clean for scripts.
+
 The check matches columns by name, ignoring case and punctuation (`Unit Price` and
 `unit_price`). It can't see a column the code renamed, or a value that's filled but
 wrong (0.35 kg written as 0 g).

@@ -6,6 +6,7 @@ from schema_engine.engine import (
     CompileResult,
     Lost,
     compile_transform,
+    describe_change,
     lost_values,
     preset_error,
     scrub_error,
@@ -254,3 +255,25 @@ def test_lost_values_only_checks_parsed_columns_it_can_match():
     assert lost_values(twice, pd.DataFrame({"n": [None]})) == []
     numbers = pd.DataFrame({"qty": [1.0, None, 3.0]})  # Excel cells come in as numbers
     assert lost_values(numbers, pd.DataFrame({"qty": [1.0, None, None]})) == [Lost("qty", 1, 2)]
+
+
+def test_describe_change_counts_rows_and_names_the_columns_that_moved():
+    before = pd.DataFrame({"a": [1, 2, 3], "b": [4, 5, 6], "c": [7, 8, 9]})
+    after = pd.DataFrame({"a": [1, 2], "b": [4, 5], "d": [0, 0]})
+    assert describe_change(before, after) == (
+        "3 rows in, 2 out (1 dropped). Columns: 3 in, 3 out. Removed: 'c'. Added: 'd'."
+    )
+
+
+def test_describe_change_says_nothing_extra_when_only_values_changed():
+    frame = pd.DataFrame({"a": [1, 2]})
+    assert (
+        describe_change(frame, frame.assign(a=[3, 4])) == "2 rows in, 2 out. Columns: 1 in, 1 out."
+    )
+
+
+def test_describe_change_shortens_a_long_list_of_columns():
+    before = pd.DataFrame({f"c{i}": [1] for i in range(8)})
+    text = describe_change(before, pd.DataFrame({"x": [1]}))
+    assert "Removed: 'c0', 'c1', 'c2', 'c3', 'c4' and 3 more" in text
+    assert "Added: 'x'" in text

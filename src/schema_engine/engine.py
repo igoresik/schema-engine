@@ -152,6 +152,24 @@ def lost_values(before: pd.DataFrame, after: pd.DataFrame) -> list[Lost]:
     return lost
 
 
+def describe_change(before: pd.DataFrame, after: pd.DataFrame) -> str:
+    """One line on what a transform changed: row and column counts, and which columns moved."""
+    rows = f"{len(before)} rows in, {len(after)} out"
+    if len(after) != len(before):
+        change = "dropped" if len(after) < len(before) else "added"
+        rows += f" ({abs(len(before) - len(after))} {change})"
+    parts = [rows, f"Columns: {len(before.columns)} in, {len(after.columns)} out"]
+    gone = [str(c) for c in before.columns if c not in set(after.columns)]
+    new = [str(c) for c in after.columns if c not in set(before.columns)]
+    for label, names in (("Removed", gone), ("Added", new)):
+        if names:
+            shown = ", ".join(f"'{name}'" for name in names[:5])
+            parts.append(
+                f"{label}: {shown}" + (f" and {len(names) - 5} more" if len(names) > 5 else "")
+            )
+    return ". ".join(parts) + "."
+
+
 def lost_error(lost: list[Lost]) -> str:
     """What goes back to the model. Counts and column names only, never values."""
     lines = "\n".join(
