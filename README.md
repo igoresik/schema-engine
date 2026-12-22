@@ -294,7 +294,8 @@ Generated code never runs inside the engine itself.
 
 1. **Checked before it runs.** Imports must be on an allowlist (pandas, numpy, re,
    datetime, math and a few more). Reading or writing files, network access, `eval`,
-   `exec`, `query`, `getattr` and dunder attributes are rejected.
+   `exec`, `query`, `getattr`, private names (`pd._testing`) and the names pandas uses
+   to reach `sys`, `os` or `builtins` are rejected.
 2. **Run in a separate Python process** with a time limit (`--timeout`, default 30 s).
    That process gets no API keys. While the code runs, file and network access are
    blocked and its imports are checked again. Python's own audit events back this up:

@@ -63,6 +63,18 @@ def test_clean_code_passes():
         ("import string\nf = string.Formatter\nf.get_field", "'get_field'"),
         ("import string\nstring.Formatter.get_value", "'get_value'"),
         ("import string\nstring.Formatter.vformat", "'vformat'"),
+        ("pd.compat.sys.modules", "'sys'"),
+        ("pd.compat.sys.modules", "'modules'"),
+        ("pd._testing.os.getcwd()", "'_testing'"),
+        ("pd._testing.os.getcwd()", "'os'"),
+        ("pd._config.localization.subprocess", "'subprocess'"),
+        ("pd.core.apply.com.builtins", "'builtins'"),
+        ("pd.compat.pickle_compat.pickle.loads(b'')", "'pickle'"),
+        ("np.f2py", "'f2py'"),
+        ("import operator\noperator.attrgetter('x')", "import of 'operator'"),
+        ("pd.api.internals.np.ma.core.operator.attrgetter", "'attrgetter'"),
+        ("df._mgr", "'_mgr'"),
+        ("from pandas import _testing", "'_testing'"),
     ],
 )
 def test_blocked_code(code, problem):
@@ -299,6 +311,12 @@ def test_small_decimals_come_back_unchanged(tmp_path):
 needs_jail = pytest.mark.skipif(sys.platform != "win32", reason="the jail is Windows only")
 
 
+@pytest.fixture
+def no_static_check(monkeypatch):
+    """The jail is a second layer, so these tests run code past the static check."""
+    monkeypatch.setattr("schema_engine.sandbox.check_code", lambda code: [])
+
+
 def _escape(body: str) -> str:
     # pd.compat.sys reaches the modules the static check blocks by name
     head = "import pandas as pd\n\n\ndef transform(df):\n    sys = pd.compat.sys\n"
@@ -306,7 +324,7 @@ def _escape(body: str) -> str:
 
 
 @needs_jail
-def test_jailed_code_cannot_delete_your_files(tmp_path, dirty_df):
+def test_jailed_code_cannot_delete_your_files(tmp_path, dirty_df, no_static_check):
     precious = tmp_path / "precious.txt"
     precious.write_text("keep me")
     code = _escape(f"    sys.modules['os'].remove({str(precious)!r})")
@@ -316,7 +334,7 @@ def test_jailed_code_cannot_delete_your_files(tmp_path, dirty_df):
 
 
 @needs_jail
-def test_jailed_code_cannot_change_your_files(tmp_path, dirty_df):
+def test_jailed_code_cannot_change_your_files(tmp_path, dirty_df, no_static_check):
     precious = tmp_path / "precious.txt"
     precious.write_text("keep me")
     code = _escape(f"    sys.modules['io'].open({str(precious)!r}, 'w').write('gone')")
@@ -326,7 +344,7 @@ def test_jailed_code_cannot_change_your_files(tmp_path, dirty_df):
 
 
 @needs_jail
-def test_jailed_code_cannot_start_programs(tmp_path, dirty_df):
+def test_jailed_code_cannot_start_programs(tmp_path, dirty_df, no_static_check):
     marker = tmp_path / "marker.txt"
     command = f'cmd /c echo hi > "{marker}"'
     code = _escape(f"    sys.modules['os'].system({command!r})")
@@ -403,3 +421,50 @@ def test_a_transform_that_localizes_dates_runs_in_the_child(dirty_df):
         "2026-07-01 12:00:00+01:00",
         "2026-01-01 12:00:00+00:00",
     ]
+
+
+def test_the_known_route_to_sys_is_rejected_before_anything_runs(dirty_df):
+    code = (
+        "import pandas as pd\n"
+        "def transform(df):\n"
+        "    sys = pd.compat.sys\n"
+        "    sys.modules['__main__']._audit['on'] = False\n"
+        "    return df\n"
+    )
+    result = run_transform(code, dirty_df)
+    assert not result.ok
+    assert "Code rejected" in result.error and "'sys'" in result.error
+
+
+def test_generated_code_that_reaches_sys_cannot_switch_the_audit_off(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text("private", encoding="utf-8")
+    # past the static check on purpose: this is the layer behind it
+    code = (
+        "import pandas as pd\n"
+        "def transform(df):\n"
+        "    sys = pd.compat.sys\n"
+        "    for module in list(sys.modules.values()):\n"
+        "        for value in list(getattr(module, '__dict__', {}).values()):\n"
+        "            if isinstance(value, dict) and 'on' in value and len(value) <= 6:\n"
+        "                value['on'] = False\n"
+        f"    text = sys.modules['io'].open({str(secret)!r}).read()\n"
+        "    return pd.DataFrame({'leaked': [text]})\n"
+    )
+    rc, error = run_in_process(tmp_path, code)
+    assert rc == 1
+    assert "PermissionError" in error
+    assert not (tmp_path / "output.json").exists()
+
+
+def test_the_runner_keeps_no_switch_where_generated_code_could_reach_it():
+    assert not hasattr(_runner, "_audit")
+    assert not any(isinstance(v, dict) and "on" in v for v in vars(_runner).values())
+
+
+def test_the_audit_layer_blocks_gc_introspection():
+    import gc
+
+    with _runner._locked_down(), pytest.raises(PermissionError):
+        gc.get_objects()
+    assert gc.get_objects()
