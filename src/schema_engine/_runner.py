@@ -31,6 +31,7 @@ _DENIED_EVENTS = (
     "socket.",
     "subprocess.",
     "ctypes.",
+    "gc.",
     "shutil.",
     "glob.",
     "os.exec",
@@ -51,7 +52,6 @@ _DENIED_EVENTS = (
     "os.symlink",
 )
 _WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_TRUNC
-_audit = {"on": False, "busy": False, "installed": False, "roots": (), "zones": ()}
 
 
 def main(workdir: Path) -> int:
@@ -81,7 +81,11 @@ def main(workdir: Path) -> int:
 def _locked_down() -> Iterator[None]:
     """Block files, network and non-allowlisted imports while generated code runs."""
     real_import, real_open = builtins.__import__, builtins.open
-    _install_audit()
+    # The switch lives in this function's locals. A module-level flag could be reached
+    # through sys.modules and turned off by the code being checked.
+    state = {"on": False}
+    zones = tuple(os.path.normcase(os.path.realpath(p)) for p in zoneinfo.TZPATH)
+    _install_audit(state, zones)
     targets = [
         (socket, "create_connection"),
         (socket, "getaddrinfo"),
@@ -103,44 +107,61 @@ def _locked_down() -> Iterator[None]:
 
     def guarded_open(file, mode="r", *args, **kwargs):
         # zoneinfo reads the system's time zone files with the builtin open
-        if (
-            isinstance(mode, str)
-            and not any(c in mode for c in "wax+")
-            and _under(file, _audit["zones"])
-        ):
+        if isinstance(mode, str) and not any(c in mode for c in "wax+") and _under(file, zones):
             return real_open(file, mode, *args, **kwargs)
         return blocked()
 
-    _audit["zones"] = tuple(os.path.normcase(os.path.realpath(p)) for p in zoneinfo.TZPATH)
     builtins.__import__ = guarded_import
     builtins.open = guarded_open
     for obj, name, _ in saved:
         setattr(obj, name, blocked)
-    _audit["on"] = True
+    state["on"] = True
     try:
         yield
     finally:
-        _audit["on"] = False
+        state["on"] = False
         builtins.__import__, builtins.open = real_import, real_open
         for obj, name, value in saved:
             setattr(obj, name, value)
 
 
-def _install_audit() -> None:
-    """Add the audit hook once; it can't be removed, so it only acts while ``_audit["on"]``.
+def _install_audit(state: dict[str, bool], zones: tuple[str, ...]) -> None:
+    """Add an audit hook that acts only while ``state["on"]``; hooks can't be removed.
 
-    The patches above only cover the names a transform can reach directly. Python itself
-    reports every file, process and socket operation as an audit event, whichever module
-    it came through, so this closes the routes that get around the patches (io.open,
-    os.system and the like).
+    The patches in ``_locked_down`` only cover the names a transform can reach directly.
+    Python itself reports every file, process and socket operation as an audit event,
+    whichever module it came through, so this closes the routes that get around the patches
+    (io.open, os.system, the C socket class and the like).
+
+    ``state`` and the allowed folders are captured here and kept out of module globals, so
+    nothing in ``sys.modules`` leads back to them.
     """
-    if _audit["installed"]:
-        return
     paths = {sys.prefix, sys.base_prefix, sys.exec_prefix, sys.base_exec_prefix, *sys.path}
     paths |= {getattr(sys, "_MEIPASS", ""), os.path.dirname(sys.executable)}
-    _audit["roots"] = tuple({os.path.normcase(os.path.realpath(p)) for p in paths if p})
-    sys.addaudithook(_audit_hook)
-    _audit["installed"] = True
+    roots = tuple({os.path.normcase(os.path.realpath(p)) for p in paths if p})
+    readable_roots = roots + zones
+    busy = {"on": False}
+
+    def hook(event: str, args: tuple) -> None:
+        if not state["on"] or busy["on"]:
+            return
+        busy["on"] = True
+        try:
+            if event.startswith(_DENIED_EVENTS):
+                raise PermissionError(f"{event} is blocked in the sandbox")
+            if event == "open":
+                path, mode, flags = args
+                writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
+                    isinstance(flags, int) and flags & _WRITE_FLAGS
+                )
+                if writing or not _readable(path, readable_roots):
+                    raise PermissionError("file access is blocked in the sandbox")
+            elif event in ("os.listdir", "os.scandir") and not _listable(args[0], readable_roots):
+                raise PermissionError("file access is blocked in the sandbox")
+        finally:
+            busy["on"] = False
+
+    sys.addaudithook(hook)
 
 
 def _under(path: object, roots: tuple[str, ...]) -> bool:
@@ -151,37 +172,16 @@ def _under(path: object, roots: tuple[str, ...]) -> bool:
     return any(real == root or real.startswith(root + os.sep) for root in roots)
 
 
-def _readable(path: object) -> bool:
+def _readable(path: object, roots: tuple[str, ...]) -> bool:
     """Python's own files and time zone data, which imports and dates need in a transform."""
     if isinstance(path, int):  # an already open descriptor
         return True
-    return _under(path, _audit["roots"] + _audit["zones"])
+    return _under(path, roots)
 
 
-def _listable(path: object) -> bool:
-    return path is None or _readable(
-        path
-    )  # None is the current directory, which is the work folder
-
-
-def _audit_hook(event: str, args: tuple) -> None:
-    if not _audit["on"] or _audit["busy"]:
-        return
-    _audit["busy"] = True
-    try:
-        if event.startswith(_DENIED_EVENTS):
-            raise PermissionError(f"{event} is blocked in the sandbox")
-        if event == "open":
-            path, mode, flags = args
-            writing = (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
-                isinstance(flags, int) and flags & _WRITE_FLAGS
-            )
-            if writing or not _readable(path):
-                raise PermissionError("file access is blocked in the sandbox")
-        elif event in ("os.listdir", "os.scandir") and not _listable(args[0]):
-            raise PermissionError("file access is blocked in the sandbox")
-    finally:
-        _audit["busy"] = False
+def _listable(path: object, roots: tuple[str, ...]) -> bool:
+    # None is the current directory, which is the work folder
+    return path is None or _readable(path, roots)
 
 
 def _allowed_at_runtime(name: str) -> bool:

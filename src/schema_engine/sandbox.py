@@ -69,30 +69,61 @@ BLOCKED_CALLS = frozenset(
     }
 )
 
-# pandas/numpy names that read or write files, evaluate strings or reach C code.
+# pandas/numpy names that read or write files, evaluate strings or reach C code, and the
+# names of modules that pandas and numpy import for themselves. ``pd.compat.sys`` is a
+# route to ``sys.modules``, and from there to every module in the process.
 BLOCKED_ATTRIBUTES = frozenset(
     {
+        "argparse",
+        "ast",
+        "attrgetter",
+        "builtins",
+        "codecs",
+        "copyreg",
         "ctypeslib",
+        "ctypes",
+        "dis",
         "eval",
         "ExcelFile",
         "ExcelWriter",
+        "f2py",
+        "fileinput",
         "Formatter",
         "fromfile",
+        "gc",
         "genfromtxt",
         "get_field",
         "get_value",
         "HDFStore",
+        "importlib",
+        "inspect",
         "io",
         "lib",
         "load",
         "loadtxt",
         "memmap",
+        "methodcaller",
+        "modules",
+        "nt",
+        "operator",
+        "os",
+        "pathlib",
+        "pickle",
+        "platform",
+        "posix",
         "query",
         "save",
         "savetxt",
         "savez",
         "savez_compressed",
+        "shutil",
+        "socket",
+        "subprocess",
+        "sys",
+        "sysconfig",
+        "tempfile",
         "tofile",
+        "tokenize",
         "vformat",
     }
 )
@@ -247,7 +278,8 @@ def _name_problem(name: str, line: int | str) -> str:
 
 
 def _blocked_name(name: str) -> bool:
-    if _dunder(name) or name in BLOCKED_ATTRIBUTES or name.startswith("read_"):
+    # Private names (``pd._testing``, ``pd._config``) hold the library's internals.
+    if name.startswith("_") or name in BLOCKED_ATTRIBUTES or name.startswith("read_"):
         return True
     return name.startswith("to_") and name not in ALLOWED_TO_METHODS
 
