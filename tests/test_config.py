@@ -116,6 +116,13 @@ def test_bad_config_file(tmp_path):
         load_settings(env={}, dotenv_path=None, config_file=path)
 
 
+def test_dotenv_saved_with_a_bom(tmp_path):
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("SCHEMA_ENGINE_PROVIDER=groq\n", encoding="utf-8-sig")
+    settings = load_settings(env={}, dotenv_path=dotenv, config_file=tmp_path / "none.json")
+    assert settings.provider == "groq"
+
+
 def test_missing_dotenv_is_fine(tmp_path):
     s = load_settings(env={}, dotenv_path=tmp_path / "nope.env", config_file=tmp_path / "x")
     assert s.provider == "ollama"

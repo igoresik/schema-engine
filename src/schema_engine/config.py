@@ -125,7 +125,7 @@ def load_settings(
     """Resolve settings from overrides, environment, ``.env`` and the config file."""
     process_env = dict(os.environ if env is None else env)
     dotenv = (
-        parse_dotenv(dotenv_path.read_text(encoding="utf-8"))
+        parse_dotenv(dotenv_path.read_text(encoding="utf-8-sig"))  # Notepad may add a BOM
         if dotenv_path is not None and dotenv_path.is_file()
         else {}
     )
