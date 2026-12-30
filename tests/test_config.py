@@ -101,6 +101,12 @@ def test_timeout_from_env_and_file(tmp_path):
         settings_from(tmp_path, config={"timeout": [5]})
 
 
+def test_config_file_saved_with_a_bom(tmp_path):
+    config = tmp_path / "config.json"
+    config.write_text('{"provider": "groq"}', encoding="utf-8-sig")
+    assert load_settings(env={}, dotenv_path=None, config_file=config).provider == "groq"
+
+
 def test_unknown_provider(tmp_path):
     with pytest.raises(ConfigError, match="Unknown provider 'nope'"):
         settings_from(tmp_path, provider="nope")
