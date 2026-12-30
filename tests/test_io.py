@@ -91,6 +91,17 @@ def test_csv_and_tsv_are_written_with_a_bom_and_read_back_the_same(tmp_path, suf
     assert back.to_dict("list") == df.to_dict("list")
 
 
+def test_zero_formatted_column_keeps_its_namesake(tmp_path):
+    import openpyxl
+
+    book = openpyxl.Workbook()
+    book.active.append(["id", "id"])
+    book.active.append([1, "keep me"])
+    book.active["A2"].number_format = "00000"
+    book.save(tmp_path / "dup.xlsx")
+    assert load_dataset(tmp_path / "dup.xlsx").values.tolist() == [["00001", "keep me"]]
+
+
 def test_excel_types_inferred(tmp_path):
     path = tmp_path / "d.xlsx"
     pd.DataFrame({"n": [1, 2], "when": pd.to_datetime(["2024-01-01", "2024-01-02"])}).to_excel(

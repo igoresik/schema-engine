@@ -243,15 +243,17 @@ def _pad_zero_formatted(path: Path, sheet: str | int, df: pd.DataFrame) -> None:
     with closing(book):
         ws = book[sheet] if isinstance(sheet, str) else book.worksheets[sheet]
         rows = list(ws.iter_rows())[1:]
-    for j, name in enumerate(df.columns):
+    # by position: two columns can share a header
+    for j in range(df.shape[1]):
         cells = [r[j] for r in rows if j < len(r) and r[j].value not in (None, "")]
         if cells and all(_is_zero_padded(c) for c in cells):
             padded = {
                 i: f"{int(c.value):0{len(c.number_format)}d}"
-                for i, c in zip(_filled(df[name]), cells, strict=False)
+                for i, c in zip(_filled(df.iloc[:, j]), cells, strict=False)
             }
-            df[name] = pd.Series(
-                [padded.get(i) for i in range(len(df))], index=df.index, dtype=object
+            df.isetitem(
+                j,
+                pd.Series([padded.get(i) for i in range(len(df))], index=df.index, dtype=object),
             )
 
 
