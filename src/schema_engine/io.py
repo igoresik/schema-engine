@@ -65,7 +65,7 @@ def save_dataset(df: pd.DataFrame, path: str | Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if suffix == ".xlsx":
         try:
-            df.to_excel(path, index=False)
+            _write_excel(df, path)
         except IllegalCharacterError as exc:  # a control character like  in a cell
             raise ValueError(
                 "A cell has a control character that an .xlsx file can't hold. Save as .csv."
@@ -76,6 +76,16 @@ def save_dataset(df: pd.DataFrame, path: str | Path) -> None:
         # the BOM is what makes Excel on Windows read accents as UTF-8
         encoding = "utf-8-sig" if suffix in {".csv", ".tsv"} else "utf-8"
         df.to_csv(path, index=False, sep="\t" if suffix == ".tsv" else ",", encoding=encoding)
+
+
+def _write_excel(df: pd.DataFrame, path: Path) -> None:
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False)
+        # openpyxl takes text like "=abc" or "#N/A" for a formula or an error: keep it as text
+        for row in writer.book.active.iter_rows():
+            for cell in row:
+                if isinstance(cell.value, str):
+                    cell.data_type = "s"
 
 
 def default_output(path: Path, target: ExportPreset | None = None) -> Path:

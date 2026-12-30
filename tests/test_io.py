@@ -166,6 +166,14 @@ def test_save_round_trip(tmp_path, name):
     assert pd.isna(back.iloc[1, 1])
 
 
+def test_xlsx_keeps_text_that_looks_like_a_formula(tmp_path):
+    values = ["=1+1", "=abc", "#N/A", "x"]
+    save_dataset(pd.DataFrame({"=head": values}), tmp_path / "f.xlsx")
+    back = load_dataset(tmp_path / "f.xlsx")
+    assert list(back.columns) == ["=head"]
+    assert back["=head"].tolist() == values
+
+
 def test_save_unsupported(tmp_path):
     with pytest.raises(UnsupportedFormatError, match=r"'\.json'"):
         save_dataset(pd.DataFrame({"a": [1]}), tmp_path / "out.json")
