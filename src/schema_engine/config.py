@@ -139,7 +139,7 @@ def load_settings(
             return merged_env[env_key]
         return file_cfg.get(file_key)
 
-    name = (pick(provider, f"{ENV_PREFIX}PROVIDER", "provider") or DEFAULT_PROVIDER).lower()
+    name = str(pick(provider, f"{ENV_PREFIX}PROVIDER", "provider") or DEFAULT_PROVIDER).lower()
     if name not in PRESETS:
         raise ConfigError(f"Unknown provider '{name}'. Choose one of: {', '.join(PRESETS)}.")
     preset = PRESETS[name]
@@ -243,4 +243,7 @@ def _read_config_file(path: Path) -> dict[str, Any]:
         raise ConfigError(f"{path} is not valid JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise ConfigError(f"{path} must contain a JSON object.")
+    providers = data.get("providers", {})
+    if not isinstance(providers, dict) or not all(isinstance(s, dict) for s in providers.values()):
+        raise ConfigError(f'{path}: "providers" must be an object of objects.')
     return data

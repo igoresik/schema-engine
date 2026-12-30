@@ -181,6 +181,16 @@ def test_config_path_honours_xdg(tmp_path):
     assert config_path({}).parts[-3:] == (".config", "schema-engine", "config.json")
 
 
+@pytest.mark.parametrize(
+    "text", ['{"providers": []}', '{"providers": {"ollama": 1}}', '{"provider": 5}']
+)
+def test_config_file_with_the_wrong_types(tmp_path, text):
+    config = tmp_path / "config.json"
+    config.write_text(text, encoding="utf-8")
+    with pytest.raises(ConfigError):
+        load_settings(env={}, dotenv_path=None, config_file=config)
+
+
 def test_temperature_per_provider():
     assert PRESETS["ollama"].temperature == 0.0
     assert PRESETS["groq"].temperature == 0.0
