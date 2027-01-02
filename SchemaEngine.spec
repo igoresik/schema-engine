@@ -14,7 +14,7 @@ about = {
     "FileDescription": "Schema Engine",
     "FileVersion": schema_engine.__version__,
     "InternalName": "SchemaEngine",
-    "LegalCopyright": "Copyright 2026 Georgy Esik",
+    "LegalCopyright": "Copyright 2026-2027 Georgy Esik",
     "OriginalFilename": "SchemaEngine.exe",
     "ProductName": "Schema Engine",
     "ProductVersion": schema_engine.__version__,
